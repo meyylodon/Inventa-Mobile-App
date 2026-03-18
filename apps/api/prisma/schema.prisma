@@ -33,6 +33,8 @@ model User {
   // Relations
   borrowings        Borrowing[]
   createdItems      Item[]      @relation("CreatedItems")
+  notifications     Notification[]
+  notificationSettings NotificationSettings?
 
   @@map("users")
 }
@@ -119,4 +121,66 @@ model Category {
   createdAt DateTime @default(now()) @map("created_at")
 
   @@map("categories")
+}
+
+// ============================================
+// NOTIFICATIONS TABLE
+// ============================================
+model Notification {
+  id          String           @id @default(uuid())
+  userId      String           @map("user_id")
+  title       String
+  message     String
+  type        NotificationType @default(INFO)
+  read        Boolean          @default(false)
+  relatedId   String?          @map("related_id")  // borrowingId, itemId, etc
+  relatedType String?          @map("related_type") // 'borrowing', 'item', etc
+  createdAt   DateTime         @default(now()) @map("created_at")
+  updatedAt   DateTime         @updatedAt @map("updated_at")
+
+  // Relations
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+// ============================================
+// NOTIFICATION SETTINGS TABLE
+// ============================================
+model NotificationSettings {
+  id                    String   @id @default(uuid())
+  userId                String   @unique @map("user_id")
+  enabled               Boolean  @default(true)
+  
+  // User settings
+  borrowingApproval     Boolean? @default(true) @map("borrowing_approval")
+  returnReminder        Boolean? @default(true) @map("return_reminder")
+  newItems              Boolean? @default(true) @map("new_items")
+  
+  // Admin settings
+  newBorrowingRequest   Boolean? @default(true) @map("new_borrowing_request")
+  overdueReminder       Boolean? @default(true) @map("overdue_reminder")
+  lowStock              Boolean? @default(true) @map("low_stock")
+  returnNotification    Boolean? @default(true) @map("return_notification")
+  
+  // Both
+  systemUpdates         Boolean  @default(false) @map("system_updates")
+  
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  // Relations
+  user                  User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
 }

@@ -6,6 +6,7 @@ import {
   updateBorrowingStatus,
   checkOverdueBorrowings,
   getBorrowingStats,
+  cancelBorrowing,
 } from '../controllers/borrowing.controller';
 import { authenticate, requireAdmin } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validator.middleware';
@@ -20,6 +21,7 @@ const router = Router();
 router.get('/me', authenticate, getMyBorrowings);
 router.get('/my', authenticate, getMyBorrowings); // Alias for /me
 router.post('/', authenticate, validate(createBorrowingValidator), createBorrowing);
+router.delete('/:id', authenticate, cancelBorrowing); // User can cancel their own PENDING borrowings
 
 // Admin routes
 router.get('/', authenticate, requireAdmin, getAllBorrowings);

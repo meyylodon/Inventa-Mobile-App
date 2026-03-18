@@ -2,28 +2,44 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useRoute } from '@react-navigation/native';
+import { useRoute, useNavigation } from '@react-navigation/native';
+import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { COLORS, SIZES } from '../constants/theme';
 import { useAuth } from '../contexts';
 import { statsService, handleApiError } from '../services';
+import { RootStackParamList } from '../types';
+
+type ProfileScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
 export const ProfileScreen: React.FC = () => {
   const route = useRoute();
+  const navigation = useNavigation<ProfileScreenNavigationProp>();
   const { onLogout } = (route.params as any) || {};
-  const { user, logout } = useAuth();
+  const { user, logout, isLoading: isAuthLoading } = useAuth();
   const [userStats, setUserStats] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    fetchUserStats();
-  }, []);
+    // Only fetch stats after auth is loaded and user is authenticated
+    if (!isAuthLoading && user) {
+      fetchUserStats();
+    } else if (!isAuthLoading) {
+      setIsLoading(false);
+    }
+  }, [user, isAuthLoading]);
 
   const fetchUserStats = async () => {
+    if (!user) {
+      setIsLoading(false);
+      return;
+    }
+    
     try {
       const stats = await statsService.getUserStats();
       setUserStats(stats);
     } catch (error) {
       console.error('Failed to fetch user stats:', handleApiError(error));
+      // Don't show alert to user, just log the error
     } finally {
       setIsLoading(false);
     }
@@ -94,6 +110,21 @@ export const ProfileScreen: React.FC = () => {
             </View>
           </View>
         )}
+
+        {/* Notification Button */}
+        <TouchableOpacity 
+          style={styles.notificationButton}
+          onPress={() => navigation.navigate('Notification')}
+          activeOpacity={0.7}
+        >
+          <View style={styles.notificationIconWrapper}>
+            <Ionicons name="notifications-outline" size={20} color={COLORS.primary} />
+            {/* <View style={styles.notificationBadge}>
+              <Text style={styles.notificationBadgeText}>3</Text>
+            </View> */}
+          </View>
+          <Text style={styles.notificationText}>Notifikasi</Text>
+        </TouchableOpacity>
 
         {/* Logout Button */}
         <TouchableOpacity style={styles.logoutButton} activeOpacity={0.7} onPress={handleLogout}>
@@ -231,6 +262,50 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.textSecondary,
   },
+  notificationButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.card,
+    marginHorizontal: SIZES.md,
+    marginTop: SIZES.lg,
+    padding: SIZES.md,
+    borderRadius: SIZES.radius,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    shadowColor: COLORS.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
+  },
+  notificationIconWrapper: {
+    position: 'relative',
+  },
+  notificationBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -8,
+    backgroundColor: COLORS.error,
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 2,
+    borderColor: COLORS.card,
+  },
+  notificationBadgeText: {
+    color: COLORS.white,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  notificationText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.primary,
+    marginLeft: SIZES.sm,
+  },
   logoutButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -242,6 +317,11 @@ const styles = StyleSheet.create({
     borderRadius: SIZES.radius,
     borderWidth: 1.5,
     borderColor: COLORS.error,
+    shadowColor: COLORS.shadow,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 3,
   },
   logoutText: {
     fontSize: 16,

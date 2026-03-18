@@ -9,3 +9,4 @@ export { AdminDashboardScreen } from './AdminDashboardScreen';
 export { ManageItemsScreen } from './ManageItemsScreen';
 export { ManageBorrowingsScreen } from './ManageBorrowingsScreen';
 export { AddItemScreen } from './AddItemScreen';
+export { NotificationScreen } from './NotificationScreen';

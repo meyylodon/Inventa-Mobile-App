@@ -10,6 +10,7 @@ import {
   ProfileScreen,
   ItemDetailScreen,
   AddItemScreen,
+  NotificationScreen,
 } from '../screens';
 import { RootStackParamList, AdminTabParamList } from '../types';
 import { COLORS } from '../constants/theme';
@@ -113,6 +114,11 @@ export function AdminNavigator({ onLogout }: AdminNavigatorProps) {
           name="AddItem"
           component={AddItemScreen}
           options={{ headerShown: false }}
+        />
+        <Stack.Screen
+          name="Notification"
+          component={NotificationScreen}
+          options={{ title: 'Notifikasi' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

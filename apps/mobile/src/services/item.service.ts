@@ -13,11 +13,12 @@ export interface ItemFilters {
 export interface CreateItemData {
   name: string;
   description?: string;
-  categoryId: string;
+  categoryId: string; // This will be sent as 'category' to backend
   total: number;
   condition: 'BAIK' | 'CUKUP' | 'RUSAK';
   location: string;
   image?: string;
+  available?: number; // Optional, defaults to total in backend
 }
 
 export interface UpdateItemData extends Partial<CreateItemData> {
@@ -59,7 +60,19 @@ class ItemService {
 
   // Create new item (admin only)
   async createItem(data: CreateItemData): Promise<Item> {
-    const response = await api.post<ApiResponse<Item>>('/items', data);
+    // Transform categoryId to category for backend
+    const payload = {
+      name: data.name,
+      description: data.description,
+      category: data.categoryId, // Backend expects 'category' as string
+      total: data.total,
+      available: data.available ?? data.total, // Default available to total
+      condition: data.condition,
+      location: data.location,
+      image: data.image,
+    };
+    
+    const response = await api.post<ApiResponse<Item>>('/items', payload);
     if (response.data.success && response.data.data) {
       return response.data.data;
     }

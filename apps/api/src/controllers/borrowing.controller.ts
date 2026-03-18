@@ -4,6 +4,7 @@ import { AuthRequest } from '../middleware/auth.middleware';
 import { AppError } from '../middleware/error.middleware';
 import asyncHandler from 'express-async-handler';
 import { BorrowingStatus } from '@prisma/client';
+import { createNotification, createAdminNotification } from './notification.controller';
 
 // @desc    Get user's borrowings
 // @route   GET /api/borrowings/me
@@ -142,6 +143,16 @@ export const createBorrowing = asyncHandler(async (req: AuthRequest, res: Respon
     return borrowing;
   });
 
+  // Notify all admins about new borrowing request
+  await createAdminNotification({
+    title: 'Permintaan Peminjaman Baru',
+    message: `Peminjaman ${result.item.name} (${quantity} unit) menunggu persetujuan`,
+    type: 'WARNING',
+    relatedId: result.id,
+    relatedType: 'borrowing',
+    notificationType: 'newBorrowingRequest',
+  });
+
   res.status(201).json({
     success: true,
     message: 'Peminjaman berhasil diajukan. Menunggu persetujuan admin.',
@@ -245,6 +256,41 @@ export const updateBorrowingStatus = asyncHandler(async (req: AuthRequest, res: 
     return borrowing;
   });
 
+  // Create notifications based on status change
+  if (status === 'APPROVED' && existingBorrowing.status === 'PENDING') {
+    // Notify user that borrowing is approved
+    await createNotification({
+      userId: existingBorrowing.userId,
+      title: 'Peminjaman Disetujui',
+      message: `Peminjaman ${existingBorrowing.item.name} telah disetujui. Silakan ambil di ${existingBorrowing.item.location}`,
+      type: 'SUCCESS',
+      relatedId: result.id,
+      relatedType: 'borrowing',
+      notificationType: 'borrowingApproval',
+    });
+  } else if (status === 'REJECTED' && existingBorrowing.status === 'PENDING') {
+    // Notify user that borrowing is rejected
+    await createNotification({
+      userId: existingBorrowing.userId,
+      title: 'Peminjaman Ditolak',
+      message: `Peminjaman ${existingBorrowing.item.name} ditolak oleh admin`,
+      type: 'ERROR',
+      relatedId: result.id,
+      relatedType: 'borrowing',
+      notificationType: 'borrowingApproval',
+    });
+  } else if (status === 'RETURNED') {
+    // Notify admins that item is returned
+    await createAdminNotification({
+      title: 'Barang Dikembalikan',
+      message: `${result.user.name} telah mengembalikan ${result.item.name}`,
+      type: 'SUCCESS',
+      relatedId: result.id,
+      relatedType: 'borrowing',
+      notificationType: 'returnNotification',
+    });
+  }
+
   res.json({
     success: true,
     message: 'Status peminjaman berhasil diupdate',
@@ -259,6 +305,29 @@ export const checkOverdueBorrowings = asyncHandler(async (req: AuthRequest, res:
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
+  // Get all overdue borrowings before updating
+  const overdueBorrowings = await prisma.borrowing.findMany({
+    where: {
+      status: 'APPROVED',
+      returnDate: {
+        lt: today,
+      },
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+        },
+      },
+      item: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+
   // Update all active borrowings that are past return date
   const result = await prisma.borrowing.updateMany({
     where: {
@@ -271,6 +340,20 @@ export const checkOverdueBorrowings = asyncHandler(async (req: AuthRequest, res:
       status: 'OVERDUE',
     },
   });
+
+  // Notify admins about overdue borrowings
+  if (overdueBorrowings.length > 0) {
+    for (const borrowing of overdueBorrowings) {
+      await createAdminNotification({
+        title: 'Peminjaman Terlambat',
+        message: `${borrowing.user.name} terlambat mengembalikan ${borrowing.item.name}`,
+        type: 'WARNING',
+        relatedId: borrowing.id,
+        relatedType: 'borrowing',
+        notificationType: 'overdueReminder',
+      });
+    }
+  }
 
   res.json({
     success: true,
@@ -304,5 +387,57 @@ export const getBorrowingStats = asyncHandler(async (req: AuthRequest, res: Resp
       overdue,
       returned,
     },
+  });
+});
+
+// @desc    Cancel borrowing (user can cancel their own PENDING requests)
+// @route   DELETE /api/borrowings/:id
+// @access  Private
+export const cancelBorrowing = asyncHandler(async (req: AuthRequest, res: Response) => {
+  const { id } = req.params;
+  const userId = req.user!.userId;
+  const userRole = req.user!.role;
+
+  // Get borrowing
+  const borrowing = await prisma.borrowing.findUnique({
+    where: { id },
+    include: {
+      item: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+
+  if (!borrowing) {
+    throw new AppError('Peminjaman tidak ditemukan', 404);
+  }
+
+
+  if (userRole !== 'ADMIN' && borrowing.userId !== userId) {
+    throw new AppError('Anda tidak memiliki akses untuk membatalkan peminjaman ini', 403);
+  }
+
+  if (borrowing.status !== 'PENDING') {
+    throw new AppError('Hanya peminjaman dengan status PENDING yang dapat dibatalkan', 400);
+  }
+
+  // Delete the borrowing
+  await prisma.borrowing.delete({
+    where: { id },
+  });
+
+  // Decrement user total borrowings
+  await prisma.user.update({
+    where: { id: borrowing.userId },
+    data: {
+      totalBorrowings: { decrement: 1 },
+    },
+  });
+
+  res.json({
+    success: true,
+    message: 'Peminjaman berhasil dibatalkan',
   });
 });

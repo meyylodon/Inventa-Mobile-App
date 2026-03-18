@@ -10,6 +10,7 @@ import itemRoutes from './routes/item.routes';
 import borrowingRoutes from './routes/borrowing.routes';
 import statsRoutes from './routes/stats.routes';
 import categoryRoutes from './routes/category.routes';
+import notificationRoutes from './routes/notification.routes';
 
 dotenv.config();
 
@@ -45,6 +46,7 @@ app.get('/', (req: Request, res: Response) => {
       borrowings: '/api/borrowings',
       stats: '/api/stats',
       categories: '/api/categories',
+      notifications: '/api/notifications',
     }
   });
 });
@@ -76,6 +78,7 @@ app.use('/api/items', itemRoutes);
 app.use('/api/borrowings', borrowingRoutes);
 app.use('/api/stats', statsRoutes);
 app.use('/api/categories', categoryRoutes);
+app.use('/api/notifications', notificationRoutes);
 
 // Error handlers (must be last)
 app.use(notFoundHandler);

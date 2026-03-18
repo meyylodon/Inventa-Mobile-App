@@ -58,6 +58,7 @@ export type RootStackParamList = {
   BorrowForm: { item: Item };
   AddItem: undefined;
   EditItem?: { item: Item };
+  Notification: undefined;
 };
 
 export type MainTabParamList = {

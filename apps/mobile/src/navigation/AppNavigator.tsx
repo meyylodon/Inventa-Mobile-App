@@ -9,6 +9,7 @@ import {
   ItemDetailScreen,
   MyBorrowingsScreen,
   ProfileScreen,
+  NotificationScreen,
 } from '../screens';
 import { RootStackParamList, MainTabParamList } from '../types';
 import { COLORS } from '../constants/theme';
@@ -107,6 +108,11 @@ export function AppNavigator({ onLogout }: AppNavigatorProps) {
           name="ItemDetail"
           component={ItemDetailScreen}
           options={{ title: 'Detail Barang' }}
+        />
+        <Stack.Screen
+          name="Notification"
+          component={NotificationScreen}
+          options={{ title: 'Notifikasi' }}
         />
       </Stack.Navigator>
     </NavigationContainer>

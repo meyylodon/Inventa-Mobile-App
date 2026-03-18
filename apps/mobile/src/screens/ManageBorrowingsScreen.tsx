@@ -8,15 +8,15 @@ import { Borrowing } from '../types';
 
 export const ManageBorrowingsScreen: React.FC = () => {
   const [filter, setFilter] = useState<'all' | 'PENDING' | 'APPROVED' | 'OVERDUE' | 'RETURNED'>('all');
-  const [borrowings, setBorrowings] = useState<Borrowing[]>([]);
+  const [allBorrowings, setAllBorrowings] = useState<Borrowing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchBorrowings = async () => {
     try {
-      const filters = filter !== 'all' ? { status: filter } : {};
-      const response = await borrowingService.getBorrowings(filters);
-      setBorrowings(response.data);
+      // Always fetch all borrowings to get accurate counts
+      const response = await borrowingService.getBorrowings({});
+      setAllBorrowings(response.data);
     } catch (error: any) {
       Alert.alert('Error', error.message || 'Gagal memuat data peminjaman');
     } finally {
@@ -27,7 +27,7 @@ export const ManageBorrowingsScreen: React.FC = () => {
 
   useEffect(() => {
     fetchBorrowings();
-  }, [filter]);
+  }, []);
 
   const handleRefresh = () => {
     setIsRefreshing(true);
@@ -64,17 +64,17 @@ export const ManageBorrowingsScreen: React.FC = () => {
     }
   };
 
-  const filteredBorrowings = borrowings.filter(borrowing => {
+  const filteredBorrowings = allBorrowings.filter(borrowing => {
     if (filter === 'all') return true;
     return borrowing.status === filter;
   });
 
   const stats = {
-    all: borrowings.length,
-    pending: borrowings.filter(b => b.status === 'PENDING').length,
-    approved: borrowings.filter(b => b.status === 'APPROVED').length,
-    overdue: borrowings.filter(b => b.status === 'OVERDUE').length,
-    returned: borrowings.filter(b => b.status === 'RETURNED').length,
+    all: allBorrowings.length,
+    pending: allBorrowings.filter(b => b.status === 'PENDING').length,
+    approved: allBorrowings.filter(b => b.status === 'APPROVED').length,
+    overdue: allBorrowings.filter(b => b.status === 'OVERDUE').length,
+    returned: allBorrowings.filter(b => b.status === 'RETURNED').length,
   };
 
   const renderBorrowingItem = ({ item }: { item: Borrowing }) => (

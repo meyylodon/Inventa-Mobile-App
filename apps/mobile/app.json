@@ -20,6 +20,11 @@
     "android": {
       "package": "com.inventa.mobile"
     },
-    "plugins": []
+    "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "2a28e495-3a81-4db6-8f07-3e60d705b27a"
+      }
+    }
   }
 }

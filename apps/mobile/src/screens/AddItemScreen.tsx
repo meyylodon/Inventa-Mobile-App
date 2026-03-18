@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, SIZES, CATEGORIES } from '../constants/theme';
+import { COLORS, SIZES } from '../constants/theme';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../types';
+import { itemService, categoryService, handleApiError, Category } from '../services';
 
 type AddItemScreenProps = {
   navigation: NativeStackNavigationProp<RootStackParamList, 'AddItem'>;
@@ -13,9 +14,30 @@ type AddItemScreenProps = {
 export const AddItemScreen: React.FC<AddItemScreenProps> = ({ navigation }) => {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
+  const [categoryId, setCategoryId] = useState('');
   const [location, setLocation] = useState('');
   const [quantity, setQuantity] = useState('');
+  const [description, setDescription] = useState('');
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isFetchingCategories, setIsFetchingCategories] = useState(true);
+
+  useEffect(() => {
+    fetchCategories();
+  }, []);
+
+  const fetchCategories = async () => {
+    try {
+      const data = await categoryService.getCategories();
+      setCategories(data);
+    } catch (error) {
+      console.error('Failed to fetch categories:', handleApiError(error));
+      Alert.alert('Error', 'Gagal memuat kategori');
+    } finally {
+      setIsFetchingCategories(false);
+    }
+  };
 
   const validateForm = () => {
     if (!name.trim()) {
@@ -37,24 +59,40 @@ export const AddItemScreen: React.FC<AddItemScreenProps> = ({ navigation }) => {
     return true;
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!validateForm()) return;
 
-    // TODO: Send data to backend
-    Alert.alert(
-      'Berhasil',
-      `Barang "${name}" berhasil ditambahkan`,
-      [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ]
-    );
+    setIsLoading(true);
+    try {
+      await itemService.createItem({
+        name: name.trim(),
+        description: description.trim() || undefined,
+        categoryId: category, // Send category name, not ID (backend expects 'category' as string)
+        total: parseInt(quantity),
+        condition: 'BAIK', // Default condition
+        location: location.trim(),
+      });
+
+      Alert.alert(
+        'Berhasil',
+        `Barang "${name}" berhasil ditambahkan`,
+        [
+          {
+            text: 'OK',
+            onPress: () => navigation.goBack(),
+          },
+        ]
+      );
+    } catch (error) {
+      Alert.alert('Error', handleApiError(error));
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  const selectCategory = (cat: string) => {
-    setCategory(cat);
+  const selectCategory = (cat: Category) => {
+    setCategory(cat.name);
+    setCategoryId(cat.id);
     setShowCategoryPicker(false);
   };
 
@@ -109,23 +147,34 @@ export const AddItemScreen: React.FC<AddItemScreenProps> = ({ navigation }) => {
             {/* Category Picker */}
             {showCategoryPicker && (
               <View style={styles.categoryPicker}>
-                {CATEGORIES.filter(cat => cat !== 'Semua').map((cat) => (
-                  <TouchableOpacity
-                    key={cat}
-                    style={styles.categoryOption}
-                    onPress={() => selectCategory(cat)}
-                  >
-                    <Text style={[
-                      styles.categoryOptionText,
-                      category === cat && styles.categoryOptionTextActive
-                    ]}>
-                      {cat}
-                    </Text>
-                    {category === cat && (
-                      <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />
-                    )}
-                  </TouchableOpacity>
-                ))}
+                {isFetchingCategories ? (
+                  <View style={styles.categoryLoading}>
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                    <Text style={styles.categoryLoadingText}>Memuat kategori...</Text>
+                  </View>
+                ) : categories.length === 0 ? (
+                  <View style={styles.categoryEmpty}>
+                    <Text style={styles.categoryEmptyText}>Tidak ada kategori</Text>
+                  </View>
+                ) : (
+                  categories.map((cat) => (
+                    <TouchableOpacity
+                      key={cat.id}
+                      style={styles.categoryOption}
+                      onPress={() => selectCategory(cat)}
+                    >
+                      <Text style={[
+                        styles.categoryOptionText,
+                        categoryId === cat.id && styles.categoryOptionTextActive
+                      ]}>
+                        {cat.name}
+                      </Text>
+                      {categoryId === cat.id && (
+                        <Ionicons name="checkmark-circle" size={20} color={COLORS.primary} />
+                      )}
+                    </TouchableOpacity>
+                  ))
+                )}
               </View>
             )}
           </View>
@@ -160,6 +209,23 @@ export const AddItemScreen: React.FC<AddItemScreenProps> = ({ navigation }) => {
               />
             </View>
           </View>
+            
+          {/* Deskripsi (Optional) */}
+          <View style={styles.inputGroup}>
+            <Text style={styles.label}>Deskripsi (Opsional)</Text>
+            <View style={[styles.inputWrapper, styles.textAreaWrapper]}>
+              <TextInput
+                style={[styles.input, styles.textArea]}
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Masukkan deskripsi barang"
+                placeholderTextColor={COLORS.textSecondary}
+                multiline
+                numberOfLines={4}
+                textAlignVertical="top"
+              />
+            </View>
+          </View>
 
           {/* Info */}
           <View style={styles.infoBox}>
@@ -176,12 +242,14 @@ export const AddItemScreen: React.FC<AddItemScreenProps> = ({ navigation }) => {
         <TouchableOpacity
           style={styles.cancelButton}
           onPress={() => navigation.goBack()}
+          disabled={isLoading}
         >
           <Text style={styles.cancelButtonText}>Batal</Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={styles.submitButton}
           onPress={handleSubmit}
+          disabled={isLoading}
         >
           <LinearGradient
             colors={[COLORS.primary, COLORS.primaryDark]}
@@ -189,8 +257,17 @@ export const AddItemScreen: React.FC<AddItemScreenProps> = ({ navigation }) => {
             end={{ x: 1, y: 1 }}
             style={styles.submitGradient}
           >
-            <Ionicons name="add-circle-outline" size={20} color={COLORS.white} />
-            <Text style={styles.submitButtonText}>Tambah Barang</Text>
+            {isLoading ? (
+              <>
+                <ActivityIndicator size="small" color={COLORS.white} />
+                <Text style={styles.submitButtonText}>Menyimpan...</Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="add-circle-outline" size={20} color={COLORS.white} />
+                <Text style={styles.submitButtonText}>Tambah Barang</Text>
+              </>
+            )}
           </LinearGradient>
         </TouchableOpacity>
       </View>
@@ -284,6 +361,33 @@ const styles = StyleSheet.create({
   categoryOptionTextActive: {
     fontWeight: '600',
     color: COLORS.primary,
+  },
+  categoryLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: SIZES.lg,
+    gap: SIZES.sm,
+  },
+  categoryLoadingText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  categoryEmpty: {
+    alignItems: 'center',
+    paddingVertical: SIZES.lg,
+  },
+  categoryEmptyText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+  },
+  textAreaWrapper: {
+    alignItems: 'flex-start',
+    minHeight: 100,
+  },
+  textArea: {
+    minHeight: 80,
+    paddingTop: 8,
   },
   infoBox: {
     flexDirection: 'row',
